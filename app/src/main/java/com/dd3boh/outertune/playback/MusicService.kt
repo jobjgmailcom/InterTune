@@ -6882,11 +6882,10 @@ class MusicService : MediaLibraryService(),
         if (Unreleased.ARTIST_BLOCK && !inRoom && mediaItem != null && (!ContentFilter.current.blocked.isEmpty || !ContentFilter.current.dontPlay.isEmpty || repeatable)) {
             val id = mediaItem.mediaId
             val back = !isCasting && transitionWentBack
-            val byItself = DontPlaySkip.passes(reason, chosen = chosen, byHand = id in heard.byHand, casting = isCasting, startPicked = startPicked)
-            val dontPlay = byItself
+            val dontPlay = DontPlaySkip.passes(reason, chosen = chosen, byHand = id in heard.byHand, casting = isCasting, startPicked = startPicked)
             // A song the listener keeps skipping goes the same way, and only where the player came
             // to it by itself: one they picked plays.
-            val repeated = byItself && repeatable
+            val repeated = dontPlay && repeatable
             scope.launch {
                 if (activePlayer.currentMediaItem?.mediaId == id) {
                     runCatching { passOverBlocked(back, dontPlay = dontPlay, repeated = repeated) }.onFailure { Log.w(TAG, "Could not pass over $id", it) }
