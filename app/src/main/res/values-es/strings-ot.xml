@@ -1025,6 +1025,45 @@
     <string name="exclusions_promise">Las exclusiones solo afectan a las filas de recomendaciones. La búsqueda, tu biblioteca, las listas de reproducción y la radio nunca se filtran. Excluir una canción también excluye sus otras versiones.</string>
     <string name="exclusions_active_title">En vigor</string>
     <string name="exclusions_expired_title">Vencidas</string>
+    <string name="skip_rules">Reglas de salto</string>
+    <string name="skip_rules_description">Bloquea canciones y artistas, salta las canciones que siempre saltas y haz que la aleatoria se sienta más fresca.</string>
+    <string name="skip_rules_info">Escucha menos de lo que saltas. Nada de esto cambia tu biblioteca ni una canción que elijas: es lo que hace el reproductor por su cuenta.</string>
+    <string name="skip_rules_intro">Escucha menos de lo que saltas. Bloquea canciones y artistas, salta las canciones que nunca terminas y haz que la aleatoria se sienta más fresca.</string>
+    <string name="skip_rules_never_play">Nunca reproducir</string>
+    <string name="skip_rules_never_play_list">Lista de nunca reproducir</string>
+    <string name="skip_rules_never_play_empty">Aún no hay nada bloqueado</string>
+    <string name="skip_rules_never_play_info">Las canciones y artistas que el reproductor nunca pone, y las canciones que no se permiten durante un tiempo. Levanta una en la pantalla siguiente y volverá a sonar.</string>
+    <string name="skip_rules_blocked_artists">Artistas bloqueados</string>
+    <string name="skip_rules_blocked_artists_none">Ninguno</string>
+    <string name="skip_rules_blocked_artists_info">Los artistas bloqueados desaparecen de la búsqueda, el inicio, las radios, tu biblioteca y las listas, y sus canciones se saltan.</string>
+    <string name="skip_rules_skipping">Canciones que siempre saltas</string>
+    <string name="skip_rules_skip_for_me">Sáltalas por mí</string>
+    <string name="skip_rules_skip_for_me_description">Una canción que saltas al principio 3 veces en un mes se salta por ti.</string>
+    <string name="skip_rules_skip_for_me_info">Cuando una canción se salta antes de la mitad, o antes de 30 segundos, tres veces en un mes, y su última reproducción fue así, el reproductor la pasa por su cuenta. Una canción que elijas sigue sonando.</string>
+    <string name="skip_rules_fresher">Aleatoria más fresca</string>
+    <string name="skip_rules_artist_gap">Esperar antes de repetir el mismo artista</string>
+    <string name="skip_rules_artist_gap_description">Mantiene separado a un artista dentro de una cola aleatoria.</string>
+    <string name="skip_rules_heard">Dejar fuera las canciones que oíste hace poco</string>
+    <string name="skip_rules_heard_description">Manda al final de una cola aleatoria las canciones oídas hace poco.</string>
+    <string name="skip_rules_off">Desactivado</string>
+    <string name="skip_rules_footnote">La aleatoria más fresca solo se aplica con la aleatoria activada. Las canciones y artistas bloqueados siempre se saltan.</string>
+    <string name="skip_rules_song_skipped">Se saltó %1$s, que siempre saltas</string>
+    <string name="skip_rules_songs_left">Todo lo que queda son canciones que siempre saltas</string>
+    <plurals name="skip_rules_blocked_count">
+        <item quantity="one">%1$d bloqueado</item>
+        <item quantity="many">%1$d bloqueados</item>
+        <item quantity="other">%1$d bloqueados</item>
+    </plurals>
+    <plurals name="skip_rules_gap_songs">
+        <item quantity="one">%1$d canción</item>
+        <item quantity="many">%1$d canciones</item>
+        <item quantity="other">%1$d canciones</item>
+    </plurals>
+    <plurals name="skip_rules_heard_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
     <string name="exclusions_none">Nada excluido. Mantén presionada una tarjeta de Selecciones rápidas para elegir Esta canción no, Menos de este artista o Nunca este artista.</string>
     <string name="exclusion_lift">Levantar</string>
     <string name="exclusion_lifted">Exclusión levantada</string>

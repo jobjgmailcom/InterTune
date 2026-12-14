@@ -1,0 +1,93 @@
+/*
+ * Copyright (C) 2026 InterTune
+ *
+ * SPDX-License-Identifier: GPL-3.0
+ */
+
+package com.dd3boh.outertune.models
+
+import com.dd3boh.outertune.engine.HeardSet
+import com.dd3boh.outertune.engine.KnownSong
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+/**
+ * The play order Skip rules' Fresher shuffle gives a queue: every song once, an artist kept apart
+ * as far as the queue allows, and the songs heard lately at the back unless there is nothing else.
+ */
+class FresherShuffleTest {
+    private fun song(
+        id: Int,
+        artist: String,
+    ) = FresherShuffle.Song("id$id", "Song $id", artist)
+
+    /** Where each song stands in play order, by its place in the queue. */
+    private fun order(
+        songs: List<FresherShuffle.Song>,
+        gap: Int = 0,
+        recent: HeardSet = HeardSet.EMPTY,
+        keepFirst: Int? = null,
+    ) = FresherShuffle.order(songs, keepFirst = keepFirst, artistGapSongs = gap, recent = recent, random = Random(7))
+
+    @Test
+    fun `every song plays once, whatever the rules`() {
+        val songs = (0 until 12).map { song(it, "Artist ${it % 3}") }
+        assertEquals((0 until 12).toSet(), order(songs).toSet())
+        assertEquals((0 until 12).toSet(), order(songs, gap = 5).toSet())
+        assertEquals(
+            (0 until 12).toSet(),
+            order(songs, gap = 2, recent = HeardSet.of(listOf(KnownSong("id1", "Song 1", "Artist 1")))).toSet(),
+        )
+    }
+
+    @Test
+    fun `an artist waits as many songs as asked`() {
+        val songs = (0 until 9).map { song(it, "Artist ${it % 3}") }
+        val place = order(songs, gap = 2)
+        for (artist in listOf("Artist 0", "Artist 1", "Artist 2")) {
+            val heardAt =
+                place
+                    .withIndex()
+                    .filter { songs[it.value].artist == artist }
+                    .map { it.index }
+                    .sorted()
+            for ((before, after) in heardAt.zipWithNext()) {
+                assertTrue("$artist at $before then $after", after - before >= 3)
+            }
+        }
+    }
+
+    @Test
+    fun `a queue too short for the wait still plays whole`() {
+        // Two artists only: waiting two songs between them leaves nothing, so the wait gives way.
+        val songs = (0 until 6).map { song(it, if (it % 2 == 0) "A" else "B") }
+        assertEquals((0 until 6).toSet(), order(songs, gap = 5).toSet())
+    }
+
+    @Test
+    fun `songs heard lately go after the rest`() {
+        val songs = (0 until 5).map { song(it, "Artist $it") }
+        val recent = HeardSet.of(listOf(KnownSong("id1", "Song 1", "Artist 1")))
+        assertEquals(4, order(songs, recent = recent)[1])
+    }
+
+    @Test
+    fun `a queue of songs all heard lately is shuffled as it is`() {
+        val songs = (0 until 4).map { song(it, "Artist $it") }
+        val recent = HeardSet.of(songs.map { KnownSong(it.id, it.title, it.artist) })
+        assertEquals((0 until 4).toSet(), order(songs, recent = recent).toSet())
+    }
+
+    @Test
+    fun `the song playing stays first when it must`() {
+        val songs = (0 until 6).map { song(it, "Artist ${it % 2}") }
+        assertEquals(0, order(songs, gap = 1, keepFirst = 3)[3])
+    }
+
+    @Test
+    fun `an empty queue is an empty order`() {
+        assertEquals(emptyList<Int>(), order(emptyList()))
+    }
+}

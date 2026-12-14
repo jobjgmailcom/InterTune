@@ -158,6 +158,7 @@ internal fun settingsFurtherIn(
     "settings/recommendations/doing".takeIf { engine },
     "settings/recommendations/data".takeIf { engine },
     "settings/recommendations/exclusions".takeIf { engine },
+    "settings/recommendations/skip".takeIf { engine },
     "settings/recommendations/developer".takeIf { engine },
     "settings/about/attribution",
     "settings/about/oss_licenses",
@@ -465,6 +466,7 @@ private fun SettingsPane(route: String, navController: NavController, scrollBeha
         "settings/recommendations/doing" -> RecommendationsDoingSettings(navController, scrollBehavior)
         "settings/recommendations/data" -> RecommendationsDataSettings(navController, scrollBehavior)
         "settings/recommendations/exclusions" -> ExclusionsSettings(navController, scrollBehavior)
+        "settings/recommendations/skip" -> SkipRulesSettings(navController, scrollBehavior)
         "settings/recommendations/developer" -> EngineDeveloperSettings(navController, scrollBehavior)
         "settings/about/attribution" -> AttributionScreen(navController, scrollBehavior)
         "settings/about/oss_licenses" -> LibrariesScreen(navController, scrollBehavior)

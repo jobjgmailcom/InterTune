@@ -185,12 +185,20 @@ data class MultiQueueObject(
      * QueueBoard.shuffle's own steps, moved here so that a test can hold them (QueueShuffleTest):
      * the board needs a live MusicService.
      */
-    fun shufflePlayOrder(keepCurrent: Boolean, order: List<Int> = queue.indices.shuffled()) {
+    fun shufflePlayOrder(keepCurrent: Boolean, order: List<Int>? = null) {
         if (queue.isEmpty()) return
         // A stale position read past the end of the list here and crashed the app.
         validateQueuePos()
+        // Skip rules' Fresher shuffle orders a plain shuffle: same artist kept apart, and songs heard
+        // lately at the back. A test's own order, or a caller with one, stands as it is.
+        val playOrder = order ?: FresherShuffle.order(
+            songs = queue.map { FresherShuffle.Song(it.id, it.title, it.artists.firstOrNull()?.name) },
+            keepFirst = if (keepCurrent) queuePos else null,
+            artistGapSongs = SkipRules.current.artistGapSongs,
+            recent = if (SkipRules.current.heardDays > 0) SkipMemory.recent else com.dd3boh.outertune.engine.HeardSet.EMPTY,
+        )
         val currentSong = queue[queuePos]
-        queue.fastForEachIndexed { index, s -> s.shuffleIndex = order[index] }
+        queue.fastForEachIndexed { index, s -> s.shuffleIndex = playOrder[index] }
         if (keepCurrent) {
             val first = queue.find { it.shuffleIndex == 0 }
             if (first != null && currentSong != first) {

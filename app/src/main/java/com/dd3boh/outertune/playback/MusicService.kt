@@ -236,6 +236,9 @@ import com.dd3boh.outertune.models.ContentFilter
 import com.dd3boh.outertune.models.HybridCacheDataSinkFactory
 import com.dd3boh.outertune.models.MediaMetadata
 import com.dd3boh.outertune.models.MultiQueueObject
+import com.dd3boh.outertune.models.RepeatSkips
+import com.dd3boh.outertune.models.SkipMemory
+import com.dd3boh.outertune.models.SkipRules
 import com.dd3boh.outertune.models.toMediaMetadata
 import com.dd3boh.outertune.playback.sabr.SabrAhead
 import com.dd3boh.outertune.playback.sabr.SabrClock
@@ -5965,17 +5968,23 @@ class MusicService : MediaLibraryService(),
      * start, unheard, and says so unless [quiet]. With [asked] nothing is said at all: the listener
      * has just asked for it. Main thread.
      */
-    private fun passOverBlocked(back: Boolean = false, quiet: Boolean = false, dontPlay: Boolean = false, asked: Boolean = false) {
+    private fun passOverBlocked(back: Boolean = false, quiet: Boolean = false, dontPlay: Boolean = false, asked: Boolean = false, repeated: Boolean = false) {
         val filter = ContentFilter.current
         val block = filter.blocked
         val songs = filter.dontPlay
-        if (block.isEmpty && songs.isEmpty) {
+        // Skip rules: a song the listener keeps skipping is passed over too, when the player came to
+        // it by itself (repeated). Off, or with nothing to skip, reads as it did before.
+        val rules = SkipRules.current
+        val skips = if (rules.skipThemForMe) SkipMemory.repeatSkips else RepeatSkips.NONE
+        if (block.isEmpty && songs.isEmpty && (skips.isEmpty || !repeated)) {
             stoppedOnBlocked = false
             return
         }
         val playing = activePlayer.currentMediaItem?.metadata ?: return
         val blockedHere = block.hides(playing)
-        if (!blockedHere && !(dontPlay && songs.covers(playing))) {
+        val dontPlayHere = dontPlay && songs.covers(playing)
+        val repeatHere = repeated && !skips.isEmpty && skips.covers(playing.id, playing.title, playing.artists.firstOrNull()?.name)
+        if (!blockedHere && !dontPlayHere && !repeatHere) {
             stoppedOnBlocked = false
             return
         }
@@ -5992,12 +6001,15 @@ class MusicService : MediaLibraryService(),
             forward = { timeline.getNextWindowIndex(it, repeat, shuffle) },
             backward = { timeline.getPreviousWindowIndex(it, repeat, shuffle) },
             blocked = { at ->
-                activePlayer.getMediaItemAt(at).metadata?.let { block.hides(it) || (songs.covers(it) && it.id !in byHand) } == true
+                activePlayer.getMediaItemAt(at).metadata?.let {
+                    block.hides(it) || (songs.covers(it) && it.id !in byHand) ||
+                        (!skips.isEmpty && it.id !in byHand && skips.covers(it.id, it.title, it.artists.firstOrNull()?.name))
+                } == true
             },
             back = back,
         )
         if (target == null) {
-            Log.d(TAG, (if (blockedHere) "Blocked artists" else "Don't play") + ": nothing else to play from ${playing.id}, stopped")
+            Log.d(TAG, (if (blockedHere) "Blocked artists" else if (repeatHere) "Skip rules" else "Don't play") + ": nothing else to play from ${playing.id}, stopped")
             val wasPlaying = activePlayer.playWhenReady
             activePlayer.pause()
             activePlayer.seekTo(from, 0)
@@ -6008,11 +6020,16 @@ class MusicService : MediaLibraryService(),
             lastBlockedStop = playing.id to now
             // Not while a radio's own songs are still on their way behind it: they come next.
             if (!quiet && !asked && !again && queueBoard.getCurrentQueue()?.title != QueueStart.PRELOAD_TITLE) {
-                Toaster.show(this, getString(if (blockedHere) R.string.blocked_songs_left else R.string.dont_play_songs_left), Toast.LENGTH_LONG)
+                val left = when {
+                    blockedHere -> R.string.blocked_songs_left
+                    repeatHere -> R.string.skip_rules_songs_left
+                    else -> R.string.dont_play_songs_left
+                }
+                Toaster.show(this, getString(left), Toast.LENGTH_LONG)
             }
             return
         }
-        Log.d(TAG, (if (blockedHere) "Blocked artists" else "Don't play") + ": passed over ${playing.id}")
+        Log.d(TAG, (if (blockedHere) "Blocked artists" else if (repeatHere) "Skip rules" else "Don't play") + ": passed over ${playing.id}")
         val resume = stoppedOnBlocked
         stoppedOnBlocked = false
         skippingBlocked = true
@@ -6022,6 +6039,8 @@ class MusicService : MediaLibraryService(),
         if (blockedHere) {
             val who = playing.artists.firstOrNull { block.blocks(it.id, it.name) }?.name ?: playing.artists.firstOrNull()?.name.orEmpty()
             Toaster.show(this, getString(R.string.blocked_song_skipped, who), Toast.LENGTH_SHORT)
+        } else if (repeatHere) {
+            Toaster.show(this, getString(R.string.skip_rules_song_skipped, playing.title), Toast.LENGTH_SHORT)
         } else {
             Toaster.show(this, getString(R.string.dont_play_skipped, playing.title), Toast.LENGTH_SHORT)
         }
@@ -6858,13 +6877,19 @@ class MusicService : MediaLibraryService(),
         // Not on a phone that follows a room: the room's song is the room's, and passing it over went to the room as the
         // guest's Next, or fought the room's next look for it (review of 27 Nov 2026).
         val inRoom = together.value?.following == true
-        if (Unreleased.ARTIST_BLOCK && !inRoom && mediaItem != null && (!ContentFilter.current.blocked.isEmpty || !ContentFilter.current.dontPlay.isEmpty)) {
+        val skipRules = SkipRules.current
+        val repeatable = skipRules.skipThemForMe && !SkipMemory.repeatSkips.isEmpty
+        if (Unreleased.ARTIST_BLOCK && !inRoom && mediaItem != null && (!ContentFilter.current.blocked.isEmpty || !ContentFilter.current.dontPlay.isEmpty || repeatable)) {
             val id = mediaItem.mediaId
             val back = !isCasting && transitionWentBack
-            val dontPlay = DontPlaySkip.passes(reason, chosen = chosen, byHand = id in heard.byHand, casting = isCasting, startPicked = startPicked)
+            val byItself = DontPlaySkip.passes(reason, chosen = chosen, byHand = id in heard.byHand, casting = isCasting, startPicked = startPicked)
+            val dontPlay = byItself
+            // A song the listener keeps skipping goes the same way, and only where the player came
+            // to it by itself: one they picked plays.
+            val repeated = byItself && repeatable
             scope.launch {
                 if (activePlayer.currentMediaItem?.mediaId == id) {
-                    runCatching { passOverBlocked(back, dontPlay = dontPlay) }.onFailure { Log.w(TAG, "Could not pass over $id", it) }
+                    runCatching { passOverBlocked(back, dontPlay = dontPlay, repeated = repeated) }.onFailure { Log.w(TAG, "Could not pass over $id", it) }
                 }
             }
         }

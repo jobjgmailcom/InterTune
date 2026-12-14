@@ -19,6 +19,10 @@ import com.dd3boh.outertune.utils.ProxyAddress
 import com.dd3boh.outertune.utils.ProxyAtStart
 import com.dd3boh.outertune.models.ContentFilter
 import com.dd3boh.outertune.models.DontPlay
+import com.dd3boh.outertune.models.RepeatSkips
+import com.dd3boh.outertune.models.SkipMemory
+import com.dd3boh.outertune.models.SkipRules
+import com.dd3boh.outertune.engine.HeardSet
 import com.dd3boh.outertune.models.AiArtistList
 import com.dd3boh.outertune.models.AiFilter
 import com.dd3boh.outertune.models.AiFilterMode
@@ -308,6 +312,26 @@ class App : Application(), SingletonImageLoader.Factory {
             combine(dataStore.data.map { ContentFilter.of(it) }, dontPlay) { filter, songs -> filter.copy(dontPlay = songs) }
                 .distinctUntilChanged()
                 .collect { ContentFilter.current = it }
+        }
+        // Skip rules (Settings > Recommendations > Skip rules): the switch and the two shuffle
+        // choices, with what they lean on. The songs kept from playing by the switch, and the songs
+        // heard lately a shuffle leaves for later, are read when the rules change and not while a
+        // song plays: the player and a queue ask SkipMemory, never the database.
+        GlobalScope.launch(Dispatchers.IO) {
+            val database by lazy { EntryPointAccessors.fromApplication(this@App, WidgetEntryPoint::class.java).database() }
+            dataStore.data
+                .map { SkipRules.of(it) }
+                .distinctUntilChanged()
+                .collect { rules ->
+                    SkipRules.current = rules
+                    val now = System.currentTimeMillis()
+                    SkipMemory.recent = if (rules.heardDays <= 0) HeardSet.EMPTY else runCatching {
+                        HeardSet.of(database.recentlyHeard(now - rules.heardDays * SkipRules.DAY_MS))
+                    }.onFailure { Log.w(TAG, "Skip rules: could not read the songs heard lately", it) }.getOrElse { HeardSet.EMPTY }
+                    SkipMemory.repeatSkips = if (!rules.skipThemForMe) RepeatSkips.NONE else runCatching {
+                        RepeatSkips.of(database.earlySkipped(now - RepeatSkips.WINDOW_MS, RepeatSkips.TIMES))
+                    }.onFailure { Log.w(TAG, "Skip rules: could not read the songs skipped often", it) }.getOrElse { RepeatSkips.NONE }
+                }
         }
         // The AI filter: the setting and the listener's marks followed and, while it is on, the
         // songs they chose, which it never touches. Its list is read the first time it is on, so

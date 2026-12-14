@@ -1389,6 +1389,42 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="exclusions_promise">Exclusions touch the recommendation rows only. Search, your library, playlists and radio are never filtered. Banning a song covers its other versions too.</string>
     <string name="exclusions_active_title">In force</string>
     <string name="exclusions_expired_title">Expired</string>
+    <string name="skip_rules">Skip rules</string>
+    <string name="skip_rules_description">Block songs and artists, skip songs you keep skipping, and keep shuffle fresh.</string>
+    <string name="skip_rules_info">Hear less of what you skip. Nothing here changes your library or a song you pick: it is what the player does by itself.</string>
+    <string name="skip_rules_intro">Hear less of what you skip. Block songs and artists, skip songs you never finish, and make shuffle feel fresher.</string>
+    <string name="skip_rules_never_play">Never play</string>
+    <string name="skip_rules_never_play_list">Never play list</string>
+    <string name="skip_rules_never_play_empty">Nothing blocked yet</string>
+    <string name="skip_rules_never_play_info">The songs and artists the player never plays, and the songs allowed no more for a while. Lift one on the next screen and it is played again.</string>
+    <string name="skip_rules_blocked_artists">Blocked artists</string>
+    <string name="skip_rules_blocked_artists_none">None</string>
+    <string name="skip_rules_blocked_artists_info">Blocked artists are gone from search, Home, radios, your library and playlists, and their songs are skipped.</string>
+    <string name="skip_rules_skipping">Songs you keep skipping</string>
+    <string name="skip_rules_skip_for_me">Skip them for me</string>
+    <string name="skip_rules_skip_for_me_description">A song you skip early 3 times in a month is skipped for you.</string>
+    <string name="skip_rules_skip_for_me_info">When a song is skipped before half of it is heard, or before 30 seconds, three times in a month, and its latest play was such a skip, the player passes over it on its own. A song you pick still plays.</string>
+    <string name="skip_rules_fresher">Fresher shuffle</string>
+    <string name="skip_rules_artist_gap">Wait before playing the same artist again</string>
+    <string name="skip_rules_artist_gap_description">Keeps an artist apart within a shuffled queue.</string>
+    <string name="skip_rules_heard">Leave out songs you heard recently</string>
+    <string name="skip_rules_heard_description">Sends songs heard lately to the end of a shuffled queue.</string>
+    <string name="skip_rules_off">Off</string>
+    <string name="skip_rules_footnote">Fresher shuffle only applies while shuffle is on. Blocked songs and artists are always skipped.</string>
+    <string name="skip_rules_song_skipped">Skipped %1$s, which you keep skipping</string>
+    <string name="skip_rules_songs_left">Everything left is a song you keep skipping</string>
+    <plurals name="skip_rules_blocked_count">
+        <item quantity="one">%1$d blocked</item>
+        <item quantity="other">%1$d blocked</item>
+    </plurals>
+    <plurals name="skip_rules_gap_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <plurals name="skip_rules_heard_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="exclusions_none">Nothing excluded. Long-press a Quick picks card for Not this song, Less of this artist or Never this artist.</string>
     <string name="exclusion_lift">Lift</string>
     <string name="exclusion_lifted">Exclusion lifted</string>

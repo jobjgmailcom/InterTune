@@ -309,6 +309,13 @@ fun RecommendationsSettings(
                 description = stringResource(R.string.exclusions_count, activeExclusions),
                 onClick = { navController.toSettings("settings/recommendations/exclusions") },
             )
+            ExplainedPreference(
+                modifier = Modifier.settingRow(R.string.skip_rules),
+                title = stringResource(R.string.skip_rules),
+                explanation = stringResource(R.string.skip_rules_info),
+                description = stringResource(R.string.skip_rules_description),
+                onClick = { navController.toSettings("settings/recommendations/skip") },
+            )
             Spacer(Modifier.height(16.dp))
         }
 
