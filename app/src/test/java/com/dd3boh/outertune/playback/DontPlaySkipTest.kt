@@ -180,7 +180,7 @@ class DontPlaySkipTest {
     @Test
     fun `MusicService asks at every song change, beside a blocked artist's song, and at once for the song playing`() {
         assertTrue("val dontPlay = DontPlaySkip.passes(reason, chosen = chosen, byHand = id in heard.byHand, casting = isCasting, startPicked = startPicked)" in service)
-        assertTrue("runCatching { passOverBlocked(back, dontPlay = dontPlay) }" in service)
+        assertTrue("runCatching { passOverBlocked(back, dontPlay = dontPlay, repeated = repeated) }" in service)
         // Set not to play while it plays: passed over at once, the menu having said it all.
         assertTrue("runCatching { passOverBlocked(dontPlay = true, asked = true) }" in service)
         // Where it goes is never another song not to play, unless that one was put in by hand.
