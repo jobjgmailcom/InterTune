@@ -10,7 +10,9 @@ import com.dd3boh.outertune.engine.HeardSet
 import kotlin.random.Random
 
 /**
- * The play order of a shuffle under Skip rules' Fresher shuffle.
+ * The play order of a shuffle under Skip rules' Fresher shuffle, and of the songs the app picks
+ * for a radio or a mix: the same songs, ordered so that it does not feel like the same few
+ * artists over and over.
  *
  * Two things it can do to a queue, whichever the listener asked for:
  *

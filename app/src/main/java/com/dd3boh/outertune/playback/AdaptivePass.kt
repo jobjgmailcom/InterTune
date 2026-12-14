@@ -10,6 +10,8 @@ import com.dd3boh.outertune.engine.SkipHabits
 import com.dd3boh.outertune.engine.SongTags
 import com.dd3boh.outertune.engine.TagFit
 import com.dd3boh.outertune.models.MediaMetadata
+import com.dd3boh.outertune.models.SkipMemory
+import com.dd3boh.outertune.models.SkipRules
 import com.dd3boh.outertune.utils.SongVersions
 import java.util.Locale
 
@@ -35,20 +37,33 @@ import java.util.Locale
  * No Android in here, so it is tested.
  */
 object AdaptivePass {
-
     /**
      * Which pass: after a song simply moved on, after a skip (next pressed before half the song),
      * or after a like. The last two lock two songs rather than four and may change three quarters
      * of the tail rather than two fifths (AdaptiveQueue.STRONG_LOCKED, STRONG_DROP_SHARE): the
      * listener just said something clear.
      */
-    enum class Kind(val code: String) { ORDINARY("ordinary"), SKIP("skip"), LIKE("like") }
+    enum class Kind(
+        val code: String,
+    ) {
+        ORDINARY("ordinary"),
+        SKIP("skip"),
+        LIKE("like"),
+    }
 
     /** One place of the tail as the service found it: where it is in play order, its song, and whether it was put there by hand. */
-    data class Place(val index: Int, val song: MediaMetadata, val byHand: Boolean = false)
+    data class Place(
+        val index: Int,
+        val song: MediaMetadata,
+        val byHand: Boolean = false,
+    )
 
     /** One seed's related list: stored on the phone, or the seed's radio page ([page]). */
-    data class Source(val seed: String, val songs: List<MediaMetadata>, val page: Boolean = false)
+    data class Source(
+        val seed: String,
+        val songs: List<MediaMetadata>,
+        val page: Boolean = false,
+    )
 
     class Input(
         val kind: Kind,
@@ -79,7 +94,17 @@ object AdaptivePass {
 
         /** What this run's skips say, read once for the pass, with [similar] only. */
         private val skipRead: SkipSimilar.Read? by lazy {
-            if (similar) SkipSimilar.read(skippedLists, sources.map { source -> source.songs.map(SkipSimilar::keyOf) }, kind == Kind.SKIP) else null
+            if (similar) {
+                SkipSimilar.read(
+                    skippedLists,
+                    sources.map { source ->
+                        source.songs.map(SkipSimilar::keyOf)
+                    },
+                    kind == Kind.SKIP,
+                )
+            } else {
+                null
+            }
         }
 
         /**
@@ -92,7 +117,14 @@ object AdaptivePass {
         val likeSkippedTwice: Set<String> get() = skipRead?.likeTwo ?: emptySet()
 
         /** Whether [song] is one of [likeSkipped]. */
-        fun isLikeSkipped(song: MediaMetadata): Boolean = if (skipRead != null) SkipSimilar.keyOf(song) in likeSkipped else song.id in skippedRelated
+        fun isLikeSkipped(song: MediaMetadata): Boolean =
+            if (skipRead !=
+                null
+            ) {
+                SkipSimilar.keyOf(song) in likeSkipped
+            } else {
+                song.id in skippedRelated
+            }
 
         /** Whether [song] is one of [likeSkippedTwice]. */
         fun isLikeSkippedTwice(song: MediaMetadata): Boolean = skipRead != null && SkipSimilar.keyOf(song) in likeSkippedTwice
@@ -117,9 +149,11 @@ object AdaptivePass {
         val taste = input.taste
         val tags = TagFit.context(view.keptTitles.map { SongTags.of(it) })
         val referrers = HashMap<String, MutableList<String>>()
-        for (source in input.sources) for (song in source.songs) {
-            val seeds = referrers.getOrPut(song.id) { ArrayList(2) }
-            if (source.seed !in seeds) seeds += source.seed
+        for (source in input.sources) {
+            for (song in source.songs) {
+                val seeds = referrers.getOrPut(song.id) { ArrayList(2) }
+                if (source.seed !in seeds) seeds += source.seed
+            }
         }
         val run = QueueFit.Run(tags, referrers, view.artistSkips, view.positiveArtists)
 
@@ -129,17 +163,46 @@ object AdaptivePass {
         val fresh = RadioPage.fresh(listed.map { it.first }, input.queue, view.reached, view.reachedVersions).mapTo(HashSet()) { it.id }
         val once = HashSet<String>()
         val usable = listed.filter { (song, _) -> song.id in fresh && once.add(song.id) && usable(song, input, tags, run) }
-        val picks = usable
-            .map { (song, seed) -> QueuePlanner.Pick(song.id, seed, artistOf(song), QueueFit.score(song, taste, run).fit) }
-            .sortedByDescending { it.fit }
+        val scored =
+            usable
+                .map { (song, seed) -> song to QueuePlanner.Pick(song.id, seed, artistOf(song), QueueFit.score(song, taste, run).fit) }
+                .sortedByDescending { it.second.fit }
+        // Fresher shuffle's "heard lately" without the shuffle button: the picks the listener
+        // heard inside the window go after the rest, best first within each, never out: a radio of
+        // songs they heard lately still has songs.
+        val rules = SkipRules.current
+        val picks =
+            if (rules.heardDays <= 0) {
+                scored.map { it.second }
+            } else {
+                val (unheard, heard) =
+                    scored.partition { (song, _) ->
+                        !SkipMemory.recent.knows(song.id, song.title, song.artists.firstOrNull()?.name)
+                    }
+                (unheard + heard).map { it.second }
+            }
 
         val slots = input.tail.mapIndexed { i, place -> slot(i, place, input, tags, run) }
         // The picks waiting in the near part, from the song playing to the end of the next five:
         // where the planner holds one seed to its share (QueuePlanner.plan).
         val near = (input.head.map { it.id } + input.tail.take(TagFit.WINDOW).map { it.song.id }).toHashSet()
-        val picksBySeed = view.picks.filterKeys { it in near }.values.groupingBy { it }.eachCount()
+        val picksBySeed =
+            view.picks
+                .filterKeys { it in near }
+                .values
+                .groupingBy { it }
+                .eachCount()
         val liked = view.likePending
-        val plan = QueuePlanner.plan(slots, input.head.map(::artistOf), picks, input.share, liked, picksBySeed)
+        val plan =
+            QueuePlanner.plan(
+                slots,
+                input.head.map(::artistOf),
+                picks,
+                input.share,
+                liked,
+                picksBySeed,
+                artistGap = rules.artistGapSongs.coerceAtLeast(1),
+            )
         val budget = (slots.size * input.share).toInt()
         val asked = slots.count { !it.byHand && (it.unwanted != null || it.byWords || it.byScore != null) }
         return Result(
@@ -155,12 +218,21 @@ object AdaptivePass {
     }
 
     /** Whether [song] may be picked: see the class note. */
-    fun usable(song: MediaMetadata, input: Input, tags: TagFit.Context, run: QueueFit.Run): Boolean {
+    fun usable(
+        song: MediaMetadata,
+        input: Input,
+        tags: TagFit.Context,
+        run: QueueFit.Run,
+    ): Boolean {
         val view = input.view
         val taste = input.taste
         if (song.id in view.dismissed) return false
         if (song.artists.any { it.name.trim().lowercase() in view.turnedDown.artists }) return false
-        if (view.turnedDown.songs.isNotEmpty() && SongVersions.baseTitle(song.title, song.artists.firstOrNull()?.name) in view.turnedDown.songs) return false
+        if (view.turnedDown.songs.isNotEmpty() &&
+            SongVersions.baseTitle(song.title, song.artists.firstOrNull()?.name) in view.turnedDown.songs
+        ) {
+            return false
+        }
         if (AdaptiveQueue.verdict(song.title, tags, view.plainRun) < AdaptiveQueue.DROP_BELOW) return false
         if (SongTags.isPreview(song.title)) return false
         if (taste.banned(song)) return false
@@ -176,38 +248,65 @@ object AdaptivePass {
         return true
     }
 
-    private fun slot(i: Int, place: Place, input: Input, tags: TagFit.Context, run: QueueFit.Run): QueuePlanner.Slot {
+    private fun slot(
+        i: Int,
+        place: Place,
+        input: Input,
+        tags: TagFit.Context,
+        run: QueueFit.Run,
+    ): QueuePlanner.Slot {
         val view = input.view
         val taste = input.taste
         val song = place.song
         val score = QueueFit.score(song, taste, run)
         val liked = taste.liked(song)
         val artists = song.artists.map { it.name.trim().lowercase() }
-        val unwanted = when {
-            place.byHand -> null
-            taste.banned(song) -> QueuePlanner.Unwanted.BANNED
-            // A song the listener liked goes only when banned.
-            liked -> null
-            artists.any { it in view.turnedDown.artists } -> QueuePlanner.Unwanted.ARTIST_TURNED_DOWN
-            input.isLikeSkippedTwice(song) -> QueuePlanner.Unwanted.LIKE_SONGS_SKIPPED
-            view.turnedDown.songs.isNotEmpty() &&
-                SongVersions.baseTitle(song.title, song.artists.firstOrNull()?.name) in view.turnedDown.songs -> QueuePlanner.Unwanted.SONG_TURNED_DOWN
-            SongTags.isPreview(song.title) -> QueuePlanner.Unwanted.PREVIEW
-            score.habit >= SkipHabits.DISLIKE -> QueuePlanner.Unwanted.LASTING_DISLIKE
-            else -> null
-        }
+        val unwanted =
+            when {
+                place.byHand -> null
+
+                taste.banned(song) -> QueuePlanner.Unwanted.BANNED
+
+                // A song the listener liked goes only when banned.
+                liked -> null
+
+                artists.any { it in view.turnedDown.artists } -> QueuePlanner.Unwanted.ARTIST_TURNED_DOWN
+
+                input.isLikeSkippedTwice(song) -> QueuePlanner.Unwanted.LIKE_SONGS_SKIPPED
+
+                view.turnedDown.songs.isNotEmpty() &&
+                    SongVersions.baseTitle(
+                        song.title,
+                        song.artists.firstOrNull()?.name,
+                    ) in view.turnedDown.songs -> QueuePlanner.Unwanted.SONG_TURNED_DOWN
+
+                SongTags.isPreview(song.title) -> QueuePlanner.Unwanted.PREVIEW
+
+                score.habit >= SkipHabits.DISLIKE -> QueuePlanner.Unwanted.LASTING_DISLIKE
+
+                else -> null
+            }
         val open = !place.byHand && unwanted == null && !liked
         val byWords = open && AdaptiveQueue.verdict(song.title, tags, view.plainRun) < AdaptiveQueue.DROP_BELOW
         // Chosen again for its score only in the near part, and only with a reason of its own: a
         // queue that re-chose its next five songs after every skip would drift into the library.
-        val byScore = if (!open || byWords || !input.byScore || i >= TagFit.WINDOW) null else when {
-            score.oneSkip -> "skipped artist"
-            // Not a pick of this run: it was the best there was with this same habit counted.
-            score.habit > 0 && song.id !in view.picks -> "often skipped"
-            score.tagFit < 0 -> "breaks the run"
-            input.isLikeSkipped(song) -> "like the song skipped"
-            else -> null
-        }
+        val byScore =
+            if (!open || byWords || !input.byScore || i >= TagFit.WINDOW) {
+                null
+            } else {
+                when {
+                    score.oneSkip -> "skipped artist"
+
+                    // Not a pick of this run: it was the best there was with this same habit counted.
+                    score.habit > 0 && song.id !in view.picks -> "often skipped"
+
+                    score.tagFit < 0 -> "breaks the run"
+
+                    input.isLikeSkipped(song) -> "like the song skipped"
+
+                    else -> null
+                }
+            }
         // Right after a skip, a song by an artist skipped, or one on the skipped song's own list,
         // close ahead is what the listener just turned from: a pick no worse takes its place, with
         // no margin to beat. With the margin, one skip on a new install changed nothing unless two
@@ -232,22 +331,37 @@ object AdaptivePass {
         exempt: Set<String>,
         taste: QueueFit.Taste?,
     ): List<MediaMetadata> {
-        val kept = page.filter { song ->
-            val liked = taste?.liked(song) ?: song.liked
-            when {
-                taste?.banned(song) == true -> false
-                liked -> true
-                song.artists.any { it.name.trim().lowercase() in turnedDown.artists } -> false
-                turnedDown.songs.isNotEmpty() && SongVersions.baseTitle(song.title, song.artists.firstOrNull()?.name) in turnedDown.songs -> false
-                SongTags.isPreview(song.title) -> false
-                taste != null && taste.habit(song, exempt) >= SkipHabits.DISLIKE -> false
-                else -> true
+        val kept =
+            page.filter { song ->
+                val liked = taste?.liked(song) ?: song.liked
+                when {
+                    taste?.banned(song) == true -> false
+
+                    liked -> true
+
+                    song.artists.any { it.name.trim().lowercase() in turnedDown.artists } -> false
+
+                    turnedDown.songs.isNotEmpty() && SongVersions.baseTitle(
+                        song.title,
+                        song.artists.firstOrNull()?.name,
+                    ) in turnedDown.songs -> false
+
+                    SongTags.isPreview(song.title) -> false
+
+                    taste != null && taste.habit(song, exempt) >= SkipHabits.DISLIKE -> false
+
+                    else -> true
+                }
             }
-        }
         return kept.ifEmpty { page }
     }
 
-    private fun artistOf(song: MediaMetadata): String? = song.artists.firstOrNull()?.name?.trim()?.lowercase()
+    private fun artistOf(song: MediaMetadata): String? =
+        song.artists
+            .firstOrNull()
+            ?.name
+            ?.trim()
+            ?.lowercase()
 
     // ---- The log: one line per decision, ids only, never titles. Debug and Preview builds keep
     // Log.d, a release strips it (proguard-rules.pro).
@@ -258,23 +372,39 @@ object AdaptivePass {
     fun why(slot: QueuePlanner.Slot): String =
         slot.unwanted?.why ?: if (slot.byWords) "out of place by its words" else slot.byScore ?: "unchanged"
 
-    fun summaryLine(r: Result, replaced: Int, dropped: Int, added: Int, kept: Int, note: AdaptiveNote.Note?): String =
+    fun summaryLine(
+        r: Result,
+        replaced: Int,
+        dropped: Int,
+        added: Int,
+        kept: Int,
+        note: AdaptiveNote.Note?,
+    ): String =
         "Adaptive queue: pass ${r.kind.code}, ${r.slots.size} ahead, ${minOf(TagFit.WINDOW, r.slots.size)} near, " +
             "${r.candidates} candidates (${r.candidates - r.fromPage} local, ${r.fromPage} page), ${r.usable} usable: " +
             "replaced $replaced, dropped $dropped, added $added, kept $kept, note ${note?.kind?.code ?: "unchanged"}"
 
-    fun replacedLine(slot: QueuePlanner.Slot, pick: QueuePlanner.Pick, heardBefore: Boolean): String =
+    fun replacedLine(
+        slot: QueuePlanner.Slot,
+        pick: QueuePlanner.Pick,
+        heardBefore: Boolean,
+    ): String =
         "Adaptive queue: replaced #${slot.index} ${slot.id} (${why(slot)}, fit ${fit(slot.fit)}) with ${pick.id} " +
             "(fit ${fit(pick.fit)}, from ${pick.seed}, ${if (heardBefore) "heard before" else "new to this listener"})"
 
     fun droppedLine(slot: QueuePlanner.Slot): String =
         "Adaptive queue: dropped #${slot.index} ${slot.id} (${why(slot)}), no pick good enough"
 
-    fun keptLine(slot: QueuePlanner.Slot): String =
-        "Adaptive queue: kept #${slot.index} ${slot.id} (${why(slot)}), no pick good enough"
+    fun keptLine(slot: QueuePlanner.Slot): String = "Adaptive queue: kept #${slot.index} ${slot.id} (${why(slot)}), no pick good enough"
 
-    fun addedLine(pick: QueuePlanner.Pick, at: Int, heardBefore: Boolean): String =
-        "Adaptive queue: added ${pick.id} at #$at (like ${pick.seed}, fit ${fit(pick.fit)}, ${if (heardBefore) "heard before" else "new to this listener"})"
+    fun addedLine(
+        pick: QueuePlanner.Pick,
+        at: Int,
+        heardBefore: Boolean,
+    ): String =
+        "Adaptive queue: added ${pick.id} at #$at (like ${pick.seed}, fit ${fit(
+            pick.fit,
+        )}, ${if (heardBefore) "heard before" else "new to this listener"})"
 
     /** A run brought back after the app was closed. */
     fun restoredLine(r: AdaptiveQueue.Heard.Restored): String =
@@ -285,14 +415,28 @@ object AdaptivePass {
      * How the song just left was heard, for counting on a phone: "heard <id> skipped at 23%", or a
      * pick's own line, "pick <id> skipped at 12%", to set against the radio's own songs.
      */
-    fun leftLine(id: String, how: AdaptiveQueue.Leave, leftAtMs: Long?, durationSec: Int, pick: Boolean): String {
-        val at = if (leftAtMs != null && leftAtMs >= 0 && durationSec > 0) " at ${(leftAtMs * 100 / (durationSec * 1000L)).coerceIn(0, 100)}%" else ""
-        val word = when (how) {
-            AdaptiveQueue.Leave.RAN_OUT -> "ran out"
-            AdaptiveQueue.Leave.KEPT -> "kept$at"
-            AdaptiveQueue.Leave.SKIPPED -> "skipped$at"
-            AdaptiveQueue.Leave.NEITHER -> "neither$at"
-        }
+    fun leftLine(
+        id: String,
+        how: AdaptiveQueue.Leave,
+        leftAtMs: Long?,
+        durationSec: Int,
+        pick: Boolean,
+    ): String {
+        val at =
+            if (leftAtMs != null && leftAtMs >= 0 &&
+                durationSec > 0
+            ) {
+                " at ${(leftAtMs * 100 / (durationSec * 1000L)).coerceIn(0, 100)}%"
+            } else {
+                ""
+            }
+        val word =
+            when (how) {
+                AdaptiveQueue.Leave.RAN_OUT -> "ran out"
+                AdaptiveQueue.Leave.KEPT -> "kept$at"
+                AdaptiveQueue.Leave.SKIPPED -> "skipped$at"
+                AdaptiveQueue.Leave.NEITHER -> "neither$at"
+            }
         return "Adaptive queue: ${if (pick) "pick" else "heard"} $id $word"
     }
 }
