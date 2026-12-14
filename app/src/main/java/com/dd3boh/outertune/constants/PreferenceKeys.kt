@@ -412,6 +412,12 @@ val ShadowComparisonKey = booleanPreferencesKey("shadowComparison")
 val RestSongsISkipKey = booleanPreferencesKey("restSongsISkip")
 /** Rests filter the YouTube and library rows too, not only the engine's. */
 val RestsEverywhereKey = booleanPreferencesKey("restsEverywhere")
+/** Skip a song the listener has skipped early several times, when the player comes to it: Skip rules (SkipRules). */
+val SkipThemForMeKey = booleanPreferencesKey("skipThemForMe")
+/** How many other songs must play before the same artist may again in a shuffle: 0 off, 3, 5 or 10 (SkipRules). */
+val ShuffleArtistGapKey = intPreferencesKey("shuffleArtistGap")
+/** Songs heard in this many days go to the back of a shuffle: 0 off, 1, 3 or 7 (SkipRules). */
+val ShuffleHeardDaysKey = intPreferencesKey("shuffleHeardDays")
 /** The declared context chip above the engine row, kept until changed: 0 Auto, 1 Discover, 2 Favourites, 3 Focus, 4 Chill, 5 Party. */
 val ContextChipKey = intPreferencesKey("contextChip")
 /**

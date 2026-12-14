@@ -33,6 +33,7 @@ import com.dd3boh.outertune.engine.EngineSeenRow
 import com.dd3boh.outertune.engine.EngineEdgeRow
 import com.dd3boh.outertune.engine.EngineSongRow
 import com.dd3boh.outertune.engine.PlayedSong
+import com.dd3boh.outertune.engine.KnownSong
 import com.dd3boh.outertune.models.DontPlaySong
 import com.dd3boh.outertune.engine.LegacyEventRow
 import androidx.room.Transaction
@@ -345,6 +346,20 @@ interface ListenDao {
     /** Whether [songId] is kept from playing by Don't play this song (or Dislike) now, set over a ban or not, read at once. */
     @Query(RecommendationSql.IS_DONT_PLAY)
     fun isDontPlay(songId: String): Boolean
+
+    /**
+     * The songs heard since [since], each once, so that a shuffle can leave them for later (Skip
+     * rules' Leave out songs you heard recently: HeardSet).
+     */
+    @Query(RecommendationSql.RECENTLY_HEARD_SONGS)
+    suspend fun recentlyHeard(since: Long): List<KnownSong>
+
+    /**
+     * The songs skipped early at least [times] times since [since], whose latest listen was such a
+     * skip, for Skip rules' Skip them for me (RepeatSkips).
+     */
+    @Query(RecommendationSql.EARLY_SKIPPED_SONGS)
+    suspend fun earlySkipped(since: Long, times: Int): List<KnownSong>
 
     @Query("SELECT * FROM recommendation_exclusion ORDER BY createdAt DESC")
     fun exclusions(): Flow<List<RecommendationExclusion>>

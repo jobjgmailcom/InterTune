@@ -48,6 +48,36 @@ object RecommendationSql {
     const val IS_DONT_PLAY = "SELECT EXISTS(SELECT 1 FROM recommendation_exclusion WHERE kind = 1 AND reason IN (5, 6) AND targetId = :songId)"
 
     /**
+     * The songs heard since a moment, each once, with its title and first artist as the library has them, so that
+     * another upload of one counts as heard too (HeardSet): Skip rules' Leave out songs you heard recently, which
+     * orders a shuffle with them at the back.
+     */
+    const val RECENTLY_HEARD_SONGS = "SELECT l.songId AS id, song.title AS title, " +
+            "(SELECT artist.name FROM song_artist_map JOIN artist ON artist.id = song_artist_map.artistId " +
+            "WHERE song_artist_map.songId = l.songId ORDER BY song_artist_map.position LIMIT 1) AS artistName " +
+            "FROM listen l JOIN song ON song.id = l.songId " +
+            "WHERE l.startedAt >= :since GROUP BY l.songId"
+
+    /**
+     * The songs the listener keeps skipping: skipped before half of them was heard (or before half a minute, its
+     * length unknown) at least :times times since a moment, and only from listens that teach the engine. Skip rules
+     * skips these for the listener when the player comes to one by itself (RepeatSkips). It reads each song once, so
+     * the count is of its own listens, not of every upload of it.
+     */
+    const val EARLY_SKIPPED_SONGS = "SELECT l.songId AS id, song.title AS title, " +
+            "(SELECT artist.name FROM song_artist_map JOIN artist ON artist.id = song_artist_map.artistId " +
+            "WHERE song_artist_map.songId = l.songId ORDER BY song_artist_map.position LIMIT 1) AS artistName " +
+            "FROM listen l JOIN song ON song.id = l.songId " +
+            "WHERE l.startedAt >= :since AND l.learn = 1 " +
+            "GROUP BY l.songId " +
+            "HAVING SUM(CASE WHEN l.endReason = 2 AND " +
+            "((l.durationMs > 0 AND l.playedMs * 2 < l.durationMs) OR (l.durationMs <= 0 AND l.playedMs < 30000)) " +
+            "THEN 1 ELSE 0 END) >= :times " +
+            "AND MAX(l.startedAt) = MAX(CASE WHEN l.endReason = 2 AND " +
+            "((l.durationMs > 0 AND l.playedMs * 2 < l.durationMs) OR (l.durationMs <= 0 AND l.playedMs < 30000)) " +
+            "THEN l.startedAt ELSE 0 END)"
+
+    /**
      * Songs related to your seed songs, ranked by how many of the seeds point at each one.
      *
      * The inherited version grouped every related row in the whole history before filtering, then

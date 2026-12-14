@@ -96,6 +96,7 @@ import com.dd3boh.outertune.ui.screens.settings.RecognitionSettings
 import com.dd3boh.outertune.ui.screens.settings.RecommendationsDataSettings
 import com.dd3boh.outertune.ui.screens.settings.RecommendationsDoingSettings
 import com.dd3boh.outertune.ui.screens.settings.RecommendationsSettings
+import com.dd3boh.outertune.ui.screens.settings.SkipRulesSettings
 import com.dd3boh.outertune.ui.screens.settings.SettingsScreen
 import com.dd3boh.outertune.ui.screens.settings.BackupSettings
 import com.dd3boh.outertune.ui.screens.settings.BatterySettings
@@ -541,6 +542,9 @@ fun NavGraphBuilder.appDestinations(
         }
         screen("settings/recommendations/exclusions") {
             ExclusionsSettings(navController, scrollBehavior)
+        }
+        screen("settings/recommendations/skip") {
+            SkipRulesSettings(navController, scrollBehavior)
         }
         screen("settings/recommendations/developer") {
             EngineDeveloperSettings(navController, scrollBehavior)
