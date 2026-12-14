@@ -33,9 +33,9 @@ import kotlinx.coroutines.flow.StateFlow
 data class SkipRules(
     /** Skip a song the listener has skipped early several times, when the player comes to it. */
     val skipThemForMe: Boolean = false,
-    /** How many other songs must play before the same artist may again: 0, 3, 5 or 10. */
+    /** How many other songs must play before the same artist may again: 0, 3, 5, 10 or 15. */
     val artistGapSongs: Int = 0,
-    /** Songs heard in this many days go to the back of a shuffle: 0, 1, 3 or 7. */
+    /** Songs heard in this many days go to the back of a shuffle: 0, 1, 3, 7 or 14. */
     val heardDays: Int = 0,
 ) {
     /** Whether a shuffle is ordered any differently from a plain one. */
@@ -43,10 +43,10 @@ data class SkipRules(
 
     companion object {
         /** The choices under "Wait before playing the same artist again", in the order the chips show them. */
-        val GAPS = listOf(0, 3, 5, 10)
+        val GAPS = listOf(0, 3, 5, 10, 15)
 
         /** The choices under "Leave out songs you heard recently", in the order the chips show them. */
-        val DAYS = listOf(0, 1, 3, 7)
+        val DAYS = listOf(0, 1, 3, 7, 14)
 
         /** One day in milliseconds, for [heardDays]. */
         const val DAY_MS = 24L * 60 * 60 * 1000
