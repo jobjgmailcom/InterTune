@@ -1042,11 +1042,11 @@
     <string name="skip_rules_skip_for_me_info">Cuando una canción se salta antes de la mitad, o antes de 30 segundos, tres veces en un mes, y su última reproducción fue así, el reproductor la pasa por su cuenta. Una canción que elijas sigue sonando.</string>
     <string name="skip_rules_fresher">Aleatoria más fresca</string>
     <string name="skip_rules_artist_gap">Esperar antes de repetir el mismo artista</string>
-    <string name="skip_rules_artist_gap_description">Mantiene separado a un artista dentro de una cola aleatoria.</string>
+    <string name="skip_rules_artist_gap_description">Mantiene separado a un artista en la aleatoria y en los mixes que elige InterTune.</string>
     <string name="skip_rules_heard">Dejar fuera las canciones que oíste hace poco</string>
-    <string name="skip_rules_heard_description">Manda al final de una cola aleatoria las canciones oídas hace poco.</string>
+    <string name="skip_rules_heard_description">Manda al final de una aleatoria o un mix las canciones oídas hace poco.</string>
     <string name="skip_rules_off">Desactivado</string>
-    <string name="skip_rules_footnote">La aleatoria más fresca solo se aplica con la aleatoria activada. Las canciones y artistas bloqueados siempre se saltan.</string>
+    <string name="skip_rules_footnote">La aleatoria más fresca ordena la aleatoria y los mixes que elige InterTune. Las canciones y artistas bloqueados siempre se saltan.</string>
     <string name="skip_rules_song_skipped">Se saltó %1$s, que siempre saltas</string>
     <string name="skip_rules_songs_left">Todo lo que queda son canciones que siempre saltas</string>
     <plurals name="skip_rules_blocked_count">

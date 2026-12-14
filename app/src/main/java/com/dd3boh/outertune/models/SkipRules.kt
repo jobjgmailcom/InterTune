@@ -22,9 +22,10 @@ import kotlinx.coroutines.flow.StateFlow
  * you keep skipping (the songs themselves come from [RepeatSkips]); [artistGapSongs] and
  * [heardDays] are the two choices under Fresher shuffle, 0 meaning off.
  *
- * The rules apply while shuffle is on, or, for the switch, to any song the player comes to by
- * itself: a blocked artist's song and one the listener chose not to play are passed over as they
- * always were, whatever these say.
+ * The rules apply to what the player does by itself: [skipThemForMe] to any song the player comes
+ * to on its own, and [artistGapSongs]/[heardDays] to a shuffle and to the mixes the app picks for
+ * the listener (a radio's songs, ordered by FresherShuffle). A song the listener chose to play is
+ * never passed over, whatever these say.
  *
  * Read by the player and by a queue's shuffle, which have no settings screen of their own to
  * follow, so [current] is set by App at start and at every change, the way ContentFilter is.

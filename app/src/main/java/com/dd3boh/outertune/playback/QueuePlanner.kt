@@ -44,7 +44,6 @@ import com.dd3boh.outertune.engine.TagFit
  * No Android in here, so it is tested.
  */
 object QueuePlanner {
-
     /** Picks put in after a like. */
     const val LIKE_PICKS = 2
 
@@ -52,12 +51,15 @@ object QueuePlanner {
     const val SCORE_CHANGES = 2
 
     /** Why a song ahead is not wanted, in the words the log uses. */
-    enum class Unwanted(val why: String) {
+    enum class Unwanted(
+        val why: String,
+    ) {
         ARTIST_TURNED_DOWN("artist turned down"),
         SONG_TURNED_DOWN("a version of a song skipped"),
         BANNED("banned"),
         LASTING_DISLIKE("lasting dislike"),
         PREVIEW("a preview"),
+
         /** Closer to two of the run's skipped songs than to any song kept (SkipSimilar, ADAPTIVE_SIMILAR). */
         LIKE_SONGS_SKIPPED("like two songs skipped"),
     }
@@ -85,13 +87,30 @@ object QueuePlanner {
     }
 
     /** A usable fresh pick: the song, the seed whose list it came from, its first artist (lower case) and fit. */
-    data class Pick(val id: String, val seed: String, val artist: String?, val fit: Double)
+    data class Pick(
+        val id: String,
+        val seed: String,
+        val artist: String?,
+        val fit: Double,
+    )
 
-    sealed interface Change { val slot: Slot }
-    data class Replace(override val slot: Slot, val pick: Pick) : Change
-    data class Drop(override val slot: Slot) : Change
+    sealed interface Change {
+        val slot: Slot
+    }
+
+    data class Replace(
+        override val slot: Slot,
+        val pick: Pick,
+    ) : Change
+
+    data class Drop(
+        override val slot: Slot,
+    ) : Change
+
     /** A place that should have changed and stays, with no pick good enough. */
-    data class Keep(override val slot: Slot) : Change
+    data class Keep(
+        override val slot: Slot,
+    ) : Change
 
     /**
      * What one pass does: [changes] to places of the tail, and [inserts] put in at [insertAt], the
@@ -99,7 +118,12 @@ object QueuePlanner {
      * take the place of a song a rule decided on: the lowest fit among the songs of the near part
      * that stay.
      */
-    data class Plan(val changes: List<Change>, val inserts: List<Pick>, val insertAt: Int, val bar: Double) {
+    data class Plan(
+        val changes: List<Change>,
+        val inserts: List<Pick>,
+        val insertAt: Int,
+        val bar: Double,
+    ) {
         val replaced: List<Replace> get() = changes.filterIsInstance<Replace>()
         val dropped: List<Drop> get() = changes.filterIsInstance<Drop>()
         val keptWithoutPick: List<Keep> get() = changes.filterIsInstance<Keep>()
@@ -111,7 +135,8 @@ object QueuePlanner {
      * playing to the start of the tail, [picks] the usable candidates best first. [liked] is the
      * song whose picks wait to go in, null with none. [picksBySeed] counts this run's unplayed picks
      * per seed from the song playing to the end of the near part. [share] is how much of the tail
-     * the pass may change.
+     * the pass may change. [artistGap] is how many songs must play before the same artist may
+     * again, at least one: Fresher shuffle's own wait, with 1 the old "never beside".
      */
     fun plan(
         slots: List<Slot>,
@@ -123,12 +148,16 @@ object QueuePlanner {
         near: Int = TagFit.WINDOW,
         maxPerArtist: Int = EngineParams.DEFAULT.maxPerArtist,
         maxPerSeed: Int = EngineParams.DEFAULT.maxPerSeed,
+        artistGap: Int = 1,
     ): Plan {
         if (slots.isEmpty()) return Plan(emptyList(), emptyList(), -1, Double.NEGATIVE_INFINITY)
         // Never worse than what is already coming: the songs of the near part that stay, not
         // those a rule or a score is about to look at again, nor those put in by hand.
-        val bar = slots.take(near).filter { !it.byHand && it.unwanted == null && !it.byWords && it.byScore == null }
-            .minOfOrNull { it.fit } ?: Double.NEGATIVE_INFINITY
+        val bar =
+            slots
+                .take(near)
+                .filter { !it.byHand && it.unwanted == null && !it.byWords && it.byScore == null }
+                .minOfOrNull { it.fit } ?: Double.NEGATIVE_INFINITY
         val pool = picks.toMutableList()
         val bySeed = HashMap(picksBySeed)
         // The arrangement as it is being changed: the first artist of each place from the song
@@ -142,12 +171,30 @@ object QueuePlanner {
 
         // Whether a song by [artist] may go at [at]: put in there, pushing the rest along, or in
         // place of the song there. Never beside a song by the same artist, and within the near
-        // part not a third of one artist.
-        fun fits(artist: String?, at: Int, inserting: Boolean): Boolean {
+        // part not a third of one artist. The wait is [artistGap] songs, Fresher shuffle's own:
+        // 1 is the old rule, that none of the same plays straight before or after.
+        fun fits(
+            artist: String?,
+            at: Int,
+            inserting: Boolean,
+        ): Boolean {
             if (artist == null) return true
-            val before = (at - 1 downTo 0).firstNotNullOfOrNull { arrangement[it] }
-            val after = ((if (inserting) at else at + 1) until arrangement.size).firstNotNullOfOrNull { arrangement[it] }
-            if (before == artist || after == artist) return false
+            val gap = artistGap.coerceAtLeast(1)
+            val before =
+                (at - 1 downTo 0)
+                    .asSequence()
+                    .mapNotNull { arrangement[it] }
+                    .take(gap)
+                    .toList()
+            if (artist in before) return false
+            val after =
+                ((if (inserting) at else at + 1) until arrangement.size)
+                    .asSequence()
+                    .mapNotNull { arrangement[it] }
+                    .take(
+                        gap,
+                    ).toList()
+            if (artist in after) return false
             if (at >= window) return true
             val inWindow = (0 until minOf(window, arrangement.size)).count { j -> arrangement[j] == artist && (inserting || j != at) }
             return inWindow < maxPerArtist
@@ -158,8 +205,17 @@ object QueuePlanner {
         // only ever takes a place a rule decided on, which goes without one otherwise: early in a
         // radio there is one seed, and with the cap on the whole tail an artist turned down lost
         // three songs to picks and the other nine to gaps.
-        fun seedRoom(p: Pick, at: Int) = at >= window || (bySeed[p.seed] ?: 0) < maxPerSeed
-        fun counted(p: Pick, at: Int) { if (at < window) bySeed[p.seed] = (bySeed[p.seed] ?: 0) + 1 }
+        fun seedRoom(
+            p: Pick,
+            at: Int,
+        ) = at >= window || (bySeed[p.seed] ?: 0) < maxPerSeed
+
+        fun counted(
+            p: Pick,
+            at: Int,
+        ) {
+            if (at < window) bySeed[p.seed] = (bySeed[p.seed] ?: 0) + 1
+        }
 
         // After a like, its picks first: what the listener just said is answered before anything
         // the pass works out for itself takes the best picks. They go in after the songs put in
@@ -181,12 +237,14 @@ object QueuePlanner {
         }
 
         val budget = (slots.size * share).toInt()
-        val order = slots.indices.filter { !slots[it].byHand && slots[it].unwanted != null } +
-            slots.indices.filter { !slots[it].byHand && slots[it].unwanted == null && (slots[it].byWords || slots[it].byScore != null) }
+        val order =
+            slots.indices.filter { !slots[it].byHand && slots[it].unwanted != null } +
+                slots.indices.filter { !slots[it].byHand && slots[it].unwanted == null && (slots[it].byWords || slots[it].byScore != null) }
         val changes = ArrayList<Change>()
         // The places taken out so far. Only unwanted places are, and those are decided first and
         // nearest first, so a place's spot in the arrangement is settled when it is decided.
         val dropped = ArrayList<Int>()
+
         fun spot(i: Int) = head.size + i + (if (i >= lead) inserts.size else 0) - dropped.count { it < i }
         var made = 0
         var byScore = 0
@@ -195,11 +253,12 @@ object QueuePlanner {
             val slot = slots[i]
             if (slot.scoreOnly && byScore >= SCORE_CHANGES) continue
             val at = spot(i)
-            val need = when {
-                slot.scoreOnly && slot.firm -> maxOf(bar, slot.fit)
-                slot.scoreOnly -> slot.fit + QueueFit.REPLACE_MARGIN
-                else -> bar
-            }
+            val need =
+                when {
+                    slot.scoreOnly && slot.firm -> maxOf(bar, slot.fit)
+                    slot.scoreOnly -> slot.fit + QueueFit.REPLACE_MARGIN
+                    else -> bar
+                }
             val pick = pool.firstOrNull { it.fit >= need && seedRoom(it, at) && fits(it.artist, at, inserting = false) }
             when {
                 pick != null -> {
@@ -210,6 +269,7 @@ object QueuePlanner {
                     made++
                     if (slot.scoreOnly) byScore++
                 }
+
                 // Never the last song ahead: the tail is never emptied.
                 slot.unwanted != null && slots.size - (dropped.size + 1) >= 1 -> {
                     changes += Drop(slot)
@@ -217,7 +277,10 @@ object QueuePlanner {
                     dropped += i
                     made++
                 }
-                else -> changes += Keep(slot)
+
+                else -> {
+                    changes += Keep(slot)
+                }
             }
         }
         return Plan(changes, inserts, insertAt, bar)

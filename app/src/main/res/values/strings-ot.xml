@@ -1406,11 +1406,11 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="skip_rules_skip_for_me_info">When a song is skipped before half of it is heard, or before 30 seconds, three times in a month, and its latest play was such a skip, the player passes over it on its own. A song you pick still plays.</string>
     <string name="skip_rules_fresher">Fresher shuffle</string>
     <string name="skip_rules_artist_gap">Wait before playing the same artist again</string>
-    <string name="skip_rules_artist_gap_description">Keeps an artist apart within a shuffled queue.</string>
+    <string name="skip_rules_artist_gap_description">Keeps an artist apart in a shuffle and in the mixes InterTune picks.</string>
     <string name="skip_rules_heard">Leave out songs you heard recently</string>
-    <string name="skip_rules_heard_description">Sends songs heard lately to the end of a shuffled queue.</string>
+    <string name="skip_rules_heard_description">Sends songs heard lately to the end of a shuffle or a mix.</string>
     <string name="skip_rules_off">Off</string>
-    <string name="skip_rules_footnote">Fresher shuffle only applies while shuffle is on. Blocked songs and artists are always skipped.</string>
+    <string name="skip_rules_footnote">Fresher shuffle orders a shuffle and the mixes InterTune picks for you. Blocked songs and artists are always skipped.</string>
     <string name="skip_rules_song_skipped">Skipped %1$s, which you keep skipping</string>
     <string name="skip_rules_songs_left">Everything left is a song you keep skipping</string>
     <plurals name="skip_rules_blocked_count">
