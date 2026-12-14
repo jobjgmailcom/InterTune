@@ -319,16 +319,18 @@ class App : Application(), SingletonImageLoader.Factory {
         // song plays: the player and a queue ask SkipMemory, never the database.
         GlobalScope.launch(Dispatchers.IO) {
             val database by lazy { EntryPointAccessors.fromApplication(this@App, WidgetEntryPoint::class.java).database() }
-            dataStore.data
-                .map { SkipRules.of(it) }
-                .distinctUntilChanged()
-                .collect { rules ->
-                    SkipRules.current = rules
+            // Read again on every listen written, not only on a settings change: a song skipped
+            // early three times this session is passed over on the fourth, as the page promises,
+            // and a song heard a minute ago is left for later without a restart.
+            val rules = dataStore.data.map { SkipRules.of(it) }.distinctUntilChanged()
+            combine(rules, database.listenCount().onStart { emit(0) }) { current, _ -> current }
+                .collect { current ->
+                    SkipRules.current = current
                     val now = System.currentTimeMillis()
-                    SkipMemory.recent = if (rules.heardDays <= 0) HeardSet.EMPTY else runCatching {
-                        HeardSet.of(database.recentlyHeard(now - rules.heardDays * SkipRules.DAY_MS))
+                    SkipMemory.recent = if (current.heardDays <= 0) HeardSet.EMPTY else runCatching {
+                        HeardSet.of(database.recentlyHeard(now - current.heardDays * SkipRules.DAY_MS))
                     }.onFailure { Log.w(TAG, "Skip rules: could not read the songs heard lately", it) }.getOrElse { HeardSet.EMPTY }
-                    SkipMemory.repeatSkips = if (!rules.skipThemForMe) RepeatSkips.NONE else runCatching {
+                    SkipMemory.repeatSkips = if (!current.skipThemForMe) RepeatSkips.NONE else runCatching {
                         RepeatSkips.of(database.earlySkipped(now - RepeatSkips.WINDOW_MS, RepeatSkips.TIMES))
                     }.onFailure { Log.w(TAG, "Skip rules: could not read the songs skipped often", it) }.getOrElse { RepeatSkips.NONE }
                 }

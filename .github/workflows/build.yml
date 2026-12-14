@@ -27,6 +27,11 @@ jobs:
       - name: Accept SDK licenses
         run: yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
 
+      # Taglib builds its JNI with the CMake version the project pins; the runner image no
+      # longer ships it in the SDK, so the module fails to configure without this.
+      - name: Install CMake
+        run: yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "cmake;3.31.6"
+
       - name: Build debug APK and run jvm tests
         run: ./gradlew assembleCoreDebug lintCoreDebug testCoreDebugUnitTest --stacktrace -DskipFormatKtlint
 
