@@ -119,8 +119,13 @@ class AdaptiveWiringTest {
         val raw = File(sources, "playback/MusicService.kt").readText()
         val topUp = raw.substringAfter("// Auto load more songs").substringBefore("\n        // The pause point")
         assertTrue("AdaptivePass.pageKeeps(fresh, view.turnedDown, view.positiveArtists, tasteCache?.second)" in topUp)
-        assertTrue("queueBoard.enqueueEnd(joining)" in topUp)
+        assertTrue("the page is ordered against the queue before it joins", "val ordered = freshenedTopUp(q, joining)" in topUp)
+        assertTrue("queueBoard.enqueueEnd(ordered)" in topUp)
         assertTrue("RadioPage.nextSeed(anchor, joining, songs, asked = playlistId)" in topUp)
+
+        val freshened = body(service, "private fun freshenedTopUp(")
+        assertTrue("the queue's last songs are the wait's first turn", "takeLast(rules.artistGapSongs)" in freshened)
+        assertTrue("the page keeps the wait inside itself", "before = before" in freshened)
     }
 
     @Test

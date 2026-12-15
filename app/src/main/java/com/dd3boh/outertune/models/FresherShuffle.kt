@@ -45,12 +45,16 @@ object FresherShuffle {
      * @param keepFirst the song that must play first, or null for any.
      * @param artistGapSongs how many songs must play between two of one artist, 0 for no wait.
      * @param recent the songs heard lately, empty for none.
+     * @param before the songs that play immediately before [songs], in play order: a page added to
+     * the end of a queue is ordered against the songs already there, so the first new song cannot
+     * bring back an artist the queue has just played.
      */
     fun order(
         songs: List<Song>,
         keepFirst: Int? = null,
         artistGapSongs: Int = 0,
         recent: HeardSet = HeardSet.EMPTY,
+        before: List<Song> = emptyList(),
         random: Random = Random.Default,
     ): List<Int> {
         val n = songs.size
@@ -60,10 +64,18 @@ object FresherShuffle {
         val place = IntArray(n) { -1 }
         var position = 0
         val lastArtists = ArrayDeque<String>()
+        if (gap > 0) {
+            // The last [gap] songs that play before this block are the wait's first turn: a new
+            // song by one of their artists waits like one already in the block.
+            for (song in before.takeLast(gap)) lastArtists.addLast(artistOf(song))
+        }
         if (first != null) {
             place[first] = position++
             // The song kept first is the one before every other, so its artist waits like any other.
-            if (gap > 0) lastArtists.addLast(artistOf(songs[first]))
+            if (gap > 0) {
+                lastArtists.addLast(artistOf(songs[first]))
+                while (lastArtists.size > gap) lastArtists.removeFirst()
+            }
         }
 
         // What was not heard lately goes first; with nothing else, the heard songs are all there is.
