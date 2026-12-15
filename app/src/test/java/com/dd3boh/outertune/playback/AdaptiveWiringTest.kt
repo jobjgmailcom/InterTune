@@ -126,6 +126,12 @@ class AdaptiveWiringTest {
         val freshened = body(service, "private fun freshenedTopUp(")
         assertTrue("the queue's last songs are the wait's first turn", "takeLast(rules.artistGapSongs)" in freshened)
         assertTrue("the page keeps the wait inside itself", "before = before" in freshened)
+        assertTrue("the excess of an artist stays out", "FresherShuffle.trimmedOrder(" in freshened)
+
+        val start = code("playback/QueueStart.kt")
+        assertTrue("a mix starts on a second page for the wait", "withNextPage(initialStatus, queue, isRadio)" in start)
+        assertTrue("the start leaves the excess out", "FresherShuffle.trimmedOrder(" in body(start, "private fun freshened("))
+        assertTrue("a page that brings nothing leaves the mix as it was", "if (joining.isEmpty()) return status" in start)
     }
 
     @Test

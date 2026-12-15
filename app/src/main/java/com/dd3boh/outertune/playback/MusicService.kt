@@ -6550,9 +6550,10 @@ class MusicService : MediaLibraryService(),
 
     /**
      * [joining], the next radio page, ordered for the end of [queue] under Skip rules' wait: the
-     * first new song keeps the artist distance from the songs already queued, and the new block
-     * keeps it within itself. Songs heard lately go after the rest, as at a mix's start. Without
-     * the rules the page joins in YouTube's order.
+     * first new song keeps the artist distance from the songs already queued, the new block keeps
+     * it within itself, and the excess of an artist the wait has no room for stays out, as at a
+     * mix's start. Songs heard lately go after the rest. Without the rules the page joins in
+     * YouTube's order.
      */
     private fun freshenedTopUp(
         queue: MultiQueueObject,
@@ -6567,13 +6568,13 @@ class MusicService : MediaLibraryService(),
         )
         val before = queue.getCurrentQueueShuffled().takeLast(rules.artistGapSongs).map { asSong(it) }
         val songs = joining.map { asSong(it) }
-        val place = FresherShuffle.order(
+        val order = FresherShuffle.trimmedOrder(
             songs = songs,
             artistGapSongs = rules.artistGapSongs,
             recent = SkipMemory.recent,
             before = before,
         )
-        return joining.indices.sortedBy { place[it] }.map { joining[it] }
+        return order.map { joining[it] }
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

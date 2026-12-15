@@ -39,6 +39,40 @@ class FresherShuffleTest {
         random = Random(7),
     )
 
+    /** The songs that stay, in play order, with the excess of an artist left out. */
+    private fun trimmed(
+        songs: List<FresherShuffle.Song>,
+        gap: Int,
+        before: List<FresherShuffle.Song> = emptyList(),
+        keepFirst: Int? = null,
+        keepAtLeast: Int = FresherShuffle.KEEP_AT_LEAST,
+    ) = FresherShuffle.trimmedOrder(
+        songs,
+        keepFirst = keepFirst,
+        artistGapSongs = gap,
+        before = before,
+        keepAtLeast = keepAtLeast,
+        random = Random(7),
+    )
+
+    /** No artist of [kept] comes back inside [gap] songs of itself, the queue before it included. */
+    private fun assertWaits(
+        songs: List<FresherShuffle.Song>,
+        kept: List<Int>,
+        gap: Int,
+        before: List<FresherShuffle.Song> = emptyList(),
+    ) {
+        val play = before + kept.map { songs[it] }
+        for (i in play.indices) {
+            for (j in i + 1 until minOf(play.size, i + gap + 1)) {
+                assertTrue(
+                    "${play[i].artist} at $i then ${play[j].artist} at $j",
+                    play[i].artist == null || play[j].artist == null || play[i].artist != play[j].artist,
+                )
+            }
+        }
+    }
+
     @Test
     fun `every song plays once, whatever the rules`() {
         val songs = (0 until 12).map { song(it, "Artist ${it % 3}") }
@@ -96,6 +130,40 @@ class FresherShuffleTest {
         // Two artists only: waiting two songs between them leaves nothing, so the wait gives way.
         val songs = (0 until 6).map { song(it, if (it % 2 == 0) "A" else "B") }
         assertEquals((0 until 6).toSet(), order(songs, gap = 5).toSet())
+        // Nor does the mix's trimming take any of them: under the floor the wait gives way.
+        assertEquals(6, trimmed(songs, gap = 5).size)
+    }
+
+    @Test
+    fun `a mix leaves out the excess of an artist and keeps the wait`() {
+        // Three artists ten times each, thirty more artists once: the wait of ten has no room for
+        // the excess, so it stays out and the rest keep it.
+        val dominant =
+            (0 until 3).flatMap { artist -> (0 until 10).map { song(artist * 100 + it, "Artist $artist") } }
+        val varied = (0 until 30).map { song(1000 + it, "Other $it") }
+        val songs = (dominant + varied).shuffled(Random(3))
+
+        val kept = trimmed(songs, gap = 10)
+
+        assertWaits(songs, kept, 10)
+        assertTrue("kept ${kept.size} of ${songs.size}", kept.size in FresherShuffle.KEEP_AT_LEAST until songs.size)
+    }
+
+    @Test
+    fun `the song kept first is never left out`() {
+        val songs = (0 until 40).map { song(it, if (it % 2 == 0) "A" else "B") }
+        val kept = trimmed(songs, gap = 3, keepFirst = 7)
+        assertEquals(7, kept.first())
+    }
+
+    @Test
+    fun `a page keeps the wait from the queue before it, its excess left out`() {
+        val before = (0 until 6).map { song(500 + it, "Before $it") }
+        val songs = List(40) { song(it, if (it % 2 == 0) "A" else "B") }
+        val kept = trimmed(songs, gap = 5, before = before, keepAtLeast = 1)
+
+        assertWaits(songs, kept, 5, before)
+        assertTrue("kept ${kept.size}", kept.size in 2 until 40)
     }
 
     @Test

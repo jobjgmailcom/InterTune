@@ -331,6 +331,11 @@ internal class QueueStart(
             } else {
                 keptNeverHeard(whole, preloadItem, queue, heard, isRadio) { !service.destroyed && number == lastStart } ?: return false
             }
+        // A radio's page holds about fifty songs: enough to start on, too few for the wait of 10 or
+        // 15 songs to hold through the mix. With the rules on, the start asks the next page too, so
+        // the mix begins near a hundred and the wait has room; without them, one page as always.
+        val started =
+            withNextPage(initialStatus, queue, isRadio) { !service.destroyed && number == lastStart }
         // The queue of one goes once the full queue is loaded, where a queue of the answer's title
         // is on the board already: the board fills that one, and renaming the queue of one as
         // well left two queues of one name, one of them a single song. A radio started twice
@@ -338,18 +343,18 @@ internal class QueueStart(
         // of one as the song's own, and it takes the title as it always has.
         var spent = false
         // do not find a title if an override is provided
-        if ((title == null) && initialStatus.title != null) {
-            queueTitle = initialStatus.title
+        if ((title == null) && started.title != null) {
+            queueTitle = started.title
 
             if (preloadItem != null && q != null) {
-                spent = !initialStatus.items.isEmpty() && service.hasQueue(queueTitle)
+                spent = !started.items.isEmpty() && service.hasQueue(queueTitle)
                 if (!spent) service.renameQueue(q, queueTitle)
             }
         }
 
-        Log.d(TAG, "playQueue: Queue initial status item count: ${initialStatus.items.size}")
-        if (!initialStatus.items.isEmpty()) {
-            val (items, start) = freshened(initialStatus.withPreload(preloadItem), isRadio, queue.startShuffled)
+        Log.d(TAG, "playQueue: Queue initial status item count: ${started.items.size}")
+        if (!started.items.isEmpty()) {
+            val (items, start) = freshened(started.withPreload(preloadItem), isRadio, queue.startShuffled)
             // The artists of the song this queue starts from count as chosen in it (AiFilter.forQueue).
             items.getOrNull(start)?.let { song -> AiFilter.startedFrom(song.artists.map { it.id }) }
             // Taken before the board is asked for the list: a list of the playing queue's own
@@ -386,7 +391,7 @@ internal class QueueStart(
             // Noted before the load as well, which is the first of them becoming current.
             if (full != null && byHand) service.putInByHand(full, items.map { it.id })
             service.setCurrQueue(full, shouldResume)
-            if (full != null && initialStatus.fromInterTune) service.pickedByInterTune(full)
+            if (full != null && started.fromInterTune) service.pickedByInterTune(full)
             // After the load, so the song is never without a queue.
             if (spent) service.dropQueue(PRELOAD_TITLE)
         }
@@ -397,6 +402,28 @@ internal class QueueStart(
         beforeStart()
         service.start(if (preloadItem != null) playWhenReady && service.wantsToPlay else playWhenReady)
         return true
+    }
+
+    /**
+     * [status] with the radio's next page after its own songs, when the listener's rules are on
+     * and the page holds less than a mix's start is worth: about a hundred songs, so that the wait
+     * of 10 or 15 has room from the first song on. A page that brings nothing, or fails, leaves
+     * [status] as it was: a mix of fifty is what it always was.
+     */
+    private suspend fun withNextPage(
+        status: Queue.Status,
+        queue: Queue,
+        isRadio: Boolean,
+        wanted: () -> Boolean,
+    ): Queue.Status {
+        if (!isRadio || !SkipRules.current.freshensShuffle) return status
+        if (status.items.size >= 90 || !queue.hasNextPage()) return status
+        val page = withContext(Dispatchers.IO) { runCatching { queue.nextPage() }.getOrNull() }
+        if (page.isNullOrEmpty() || !wanted()) return status
+        // Nothing the first page already holds, and nothing twice: the same rule the top-up uses.
+        val joining = RadioPage.fresh(page, status.items)
+        if (joining.isEmpty()) return status
+        return status.copy(items = status.items + joining)
     }
 
     /**
@@ -413,16 +440,16 @@ internal class QueueStart(
         val rules = SkipRules.current
         if (!isRadio || queuedShuffled || !rules.freshensShuffle || items.size < 2 || start !in items.indices) return loaded
         val songs = items.map { FresherShuffle.Song(it.id, it.title, it.artists.firstOrNull()?.name) }
-        val place =
-            FresherShuffle.order(
+        val order =
+            FresherShuffle.trimmedOrder(
                 songs,
                 keepFirst = start,
                 artistGapSongs = rules.artistGapSongs,
                 recent = SkipMemory.recent,
             )
-        // place[i] is where song i plays, so the order is the songs by their place; the song the
-        // queue starts on stays first.
-        return items.indices.sortedBy { place[it] }.map { items[it] } to 0
+        // The songs in the order they play, the song the queue starts on first; the excess of an
+        // artist the wait has no room for stays out.
+        return order.map { items[it] } to 0
     }
 
     /**
