@@ -18,8 +18,10 @@ import kotlin.random.Random
  *
  * - **Wait before playing the same artist again.** After a song, the artists of the songs before
  *   it are left for a turn: with 3 songs, an artist may come back at the fifth place, not the
- *   second. When the queue holds too little of other artists to keep that, the wait gives way as
- *   late as it can rather than dropping songs: a short queue still plays whole.
+ *   second. When a mix or a page added to one holds too many songs of an artist to keep that, the
+ *   excess is left out ([trimmedOrder]): a mix with eight songs of one artist and room for four
+ *   keeps four, so the wait holds instead of giving way. A short block keeps whole, down to
+ *   [KEEP_AT_LEAST] songs, and from there the wait gives way as it always did.
  * - **Leave out songs you heard recently.** A song heard inside the window goes to the back of the
  *   queue, after every song not heard, in a shuffled order of its own. It is not taken out: a
  *   queue of songs all heard lately is the same queue, only shuffled, and nothing the listener put
@@ -33,6 +35,12 @@ import kotlin.random.Random
  * rules, so a queue is never played twice.
  */
 object FresherShuffle {
+    /**
+     * How few songs a mix, or a page added to one, keeps when the excess of an artist is left out.
+     * Under this the wait gives way instead, so a short block still plays whole.
+     */
+    const val KEEP_AT_LEAST = 15
+
     /** One song of a queue, as much of it as the order needs. */
     data class Song(
         val id: String,
@@ -108,6 +116,93 @@ object FresherShuffle {
             }
         }
         return place.toList()
+    }
+
+    /**
+     * [songs] in play order under the rules, with the excess of an artist left out: a mix that
+     * brings eight songs of one artist and room for four keeps four, so the wait holds across the
+     * whole block instead of giving way. Never fewer than [keepAtLeast] songs stay, and the song
+     * kept first is never one of those left out.
+     *
+     * @param songs the block in its stored order, a whole mix or the page added to a queue.
+     * @param keepFirst the song that must play first and stay, or null for any.
+     * @param artistGapSongs how many songs must play between two of one artist, 0 for no wait.
+     * @param recent the songs heard lately, empty for none.
+     * @param before the songs that play immediately before the block, in play order.
+     * @return the songs that stay, by their place in [songs], in play order.
+     */
+    fun trimmedOrder(
+        songs: List<Song>,
+        keepFirst: Int? = null,
+        artistGapSongs: Int = 0,
+        recent: HeardSet = HeardSet.EMPTY,
+        before: List<Song> = emptyList(),
+        keepAtLeast: Int = KEEP_AT_LEAST,
+        random: Random = Random.Default,
+    ): List<Int> {
+        if (songs.isEmpty()) return emptyList()
+        val gap = artistGapSongs.coerceAtLeast(0)
+        if (gap == 0) {
+            return order(songs, keepFirst = keepFirst, recent = recent, before = before, random = random)
+                .withIndex()
+                .sortedBy { it.value }
+                .map { it.index }
+        }
+        val floor = keepAtLeast.coerceAtLeast(1)
+        val kept = songs.indices.toMutableList()
+        while (true) {
+            val place =
+                order(
+                    songs = kept.map { songs[it] },
+                    keepFirst = keepFirst?.let { kept.indexOf(it) }?.takeIf { it >= 0 },
+                    artistGapSongs = gap,
+                    recent = recent,
+                    before = before,
+                    random = random,
+                )
+            val play = kept.indices.sortedBy { place[it] }.map { kept[it] }
+            // The song that comes back too soon is the excess: it is left out, unless that would
+            // take the block under the floor, where the wait gives way as it always did.
+            val cameBack = firstTooSoon(play, songs, before, gap) ?: return play
+            if (kept.size <= floor) return play
+            kept.remove(
+                if (cameBack == keepFirst) earlierOf(play, songs, cameBack, gap) ?: cameBack else cameBack,
+            )
+        }
+    }
+
+    /** The first song of [play] whose artist played inside [gap] songs before it, or null. */
+    private fun firstTooSoon(
+        play: List<Int>,
+        songs: List<Song>,
+        before: List<Song>,
+        gap: Int,
+    ): Int? {
+        val window = ArrayDeque<String>()
+        before.takeLast(gap).forEach { window.addLast(artistOf(it)) }
+        for (index in play) {
+            val artist = artistOf(songs[index])
+            if (artist in window) return index
+            window.addLast(artist)
+            if (window.size > gap) window.removeFirst()
+        }
+        return null
+    }
+
+    /** The song of [at]'s artist that plays last before it, so the wait can drop that one instead. */
+    private fun earlierOf(
+        play: List<Int>,
+        songs: List<Song>,
+        at: Int,
+        gap: Int,
+    ): Int? {
+        val position = play.indexOf(at)
+        if (position < 0) return null
+        val artist = artistOf(songs[at])
+        for (i in (position - 1) downTo maxOf(0, position - gap)) {
+            if (artistOf(songs[play[i]]) == artist) return play[i]
+        }
+        return null
     }
 
     /**
