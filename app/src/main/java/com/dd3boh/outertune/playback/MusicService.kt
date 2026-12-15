@@ -233,6 +233,7 @@ import com.dd3boh.outertune.extensions.shouldShowPlayButton
 import com.dd3boh.outertune.lyrics.LyricsHelper
 import com.dd3boh.outertune.models.AiFilter
 import com.dd3boh.outertune.models.ContentFilter
+import com.dd3boh.outertune.models.FresherShuffle
 import com.dd3boh.outertune.models.HybridCacheDataSinkFactory
 import com.dd3boh.outertune.models.MediaMetadata
 import com.dd3boh.outertune.models.MultiQueueObject
@@ -6547,6 +6548,34 @@ class MusicService : MediaLibraryService(),
         super.onIsPlayingChanged(isPlaying)
     }
 
+    /**
+     * [joining], the next radio page, ordered for the end of [queue] under Skip rules' wait: the
+     * first new song keeps the artist distance from the songs already queued, and the new block
+     * keeps it within itself. Songs heard lately go after the rest, as at a mix's start. Without
+     * the rules the page joins in YouTube's order.
+     */
+    private fun freshenedTopUp(
+        queue: MultiQueueObject,
+        joining: List<MediaMetadata>,
+    ): List<MediaMetadata> {
+        val rules = SkipRules.current
+        if (joining.size < 2 || !rules.freshensShuffle) return joining
+        fun asSong(song: MediaMetadata) = FresherShuffle.Song(
+            id = song.id,
+            title = song.title,
+            artist = song.artists.firstOrNull()?.name,
+        )
+        val before = queue.getCurrentQueueShuffled().takeLast(rules.artistGapSongs).map { asSong(it) }
+        val songs = joining.map { asSong(it) }
+        val place = FresherShuffle.order(
+            songs = songs,
+            artistGapSongs = rules.artistGapSongs,
+            recent = SkipMemory.recent,
+            before = before,
+        )
+        return joining.indices.sortedBy { place[it] }.map { joining[it] }
+    }
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         super.onMediaItemTransition(mediaItem, reason)
         // The song the Recap's last song went in front of, come round by itself after it: from
@@ -6816,20 +6845,24 @@ class MusicService : MediaLibraryService(),
                     if (!wanted()) return@launch spentNothing()
                     kept.songs
                 }
+                // The page joins after the queue, so it is ordered against the queue's last songs:
+                // without that, the wait of 10/15 songs holds inside each page but not where one
+                // page ends and the next begins. See FresherShuffle.before.
+                val ordered = freshenedTopUp(q, joining)
                 val next = RadioPage.nextSeed(anchor, joining, songs, asked = playlistId)
                 // The first radio of an album makes it a radio only when it brings something: an
                 // album it cannot extend stays what it was, and is not asked again from the same
                 // song. A radio's own page moves the seed on whether it brought anything or not.
-                if (!endRadio || joining.isNotEmpty()) q.playlistId = next.also { lastRadioSeed = it }
+                if (!endRadio || ordered.isNotEmpty()) q.playlistId = next.also { lastRadioSeed = it }
                 if (endRadio) {
-                    Log.d(TAG, "onMediaItemTransition: The end of an album, ${joining.size} of ${mediaItems.size} songs from the radio of $playlistId join")
+                    Log.d(TAG, "onMediaItemTransition: The end of an album, ${ordered.size} of ${mediaItems.size} songs from the radio of $playlistId join")
                     // The songs the album held are the listener's own choice, which the radio now
                     // after them does not change: no pass takes one out, and Add to queue goes
                     // after them (AdaptiveQueue.Heard.putInByHand).
-                    if (joining.isNotEmpty()) noteByHand(q, songs.map { it.id })
+                    if (ordered.isNotEmpty()) noteByHand(q, songs.map { it.id })
                 }
-                if (joining.isNotEmpty()) queueBoard.enqueueEnd(joining)
-                if (own && joining.isNotEmpty()) radioFromInterTune.value = q.id
+                if (ordered.isNotEmpty()) queueBoard.enqueueEnd(ordered)
+                if (own && ordered.isNotEmpty()) radioFromInterTune.value = q.id
             }
         }
 

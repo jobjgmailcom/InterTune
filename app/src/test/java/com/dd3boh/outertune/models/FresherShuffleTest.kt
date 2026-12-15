@@ -29,7 +29,15 @@ class FresherShuffleTest {
         gap: Int = 0,
         recent: HeardSet = HeardSet.EMPTY,
         keepFirst: Int? = null,
-    ) = FresherShuffle.order(songs, keepFirst = keepFirst, artistGapSongs = gap, recent = recent, random = Random(7))
+        before: List<FresherShuffle.Song> = emptyList(),
+    ) = FresherShuffle.order(
+        songs,
+        keepFirst = keepFirst,
+        artistGapSongs = gap,
+        recent = recent,
+        before = before,
+        random = Random(7),
+    )
 
     @Test
     fun `every song plays once, whatever the rules`() {
@@ -55,6 +63,30 @@ class FresherShuffleTest {
                     .sorted()
             for ((before, after) in heardAt.zipWithNext()) {
                 assertTrue("$artist at $before then $after", after - before >= 3)
+            }
+        }
+    }
+
+    @Test
+    fun `a new block waits for the songs just before it`() {
+        val before = listOf(song(0, "A"))
+        val songs = listOf(song(1, "A"), song(2, "B"), song(3, "C"), song(4, "D"))
+
+        // A is the artist of the song that plays last before the block, so it waits three songs.
+        assertEquals(3, order(songs, gap = 3, before = before)[0])
+    }
+
+    @Test
+    fun `the wait holds across the join of an added page`() {
+        val before = listOf(song(0, "A"), song(1, "B"), song(2, "C"))
+        val songs = listOf(song(3, "A"), song(4, "D"), song(5, "E"), song(6, "B"), song(7, "F"))
+        val place = order(songs, gap = 2, before = before)
+        val at = HashMap<String, MutableList<Int>>()
+        before.forEachIndexed { i, song -> at.getOrPut(song.artist!!) { mutableListOf() }.add(i) }
+        songs.forEachIndexed { i, song -> at.getOrPut(song.artist!!) { mutableListOf() }.add(before.size + place[i]) }
+        for ((artist, places) in at) {
+            for ((first, second) in places.sorted().zipWithNext()) {
+                assertTrue("$artist at $first then $second", second - first >= 3)
             }
         }
     }
