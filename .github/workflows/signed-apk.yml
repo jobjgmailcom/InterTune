@@ -2,6 +2,9 @@ name: Build signed release APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - skip-rules
 
 permissions:
   contents: write
