@@ -136,10 +136,17 @@ class EngineRowTest {
     fun `the dial sets the explore share by largest remainder`() {
         assertEquals(mapOf(Lane.EXPLORE to 2, Lane.RELATED to 7, Lane.AGAIN to 4, Lane.ARTIST to 4, Lane.REDISCOVER to 3), quotas(20, 0.5, false))
         assertEquals(20, quotas(20, 1.0, false).values.sum())
-        // Never more than three explore cards, however far the slider goes.
-        assertEquals(3, quotas(20, 1.0, false)[Lane.EXPLORE])
+        // Up to ten explore cards at the top of the slider, the middle and bottom as they were.
+        assertEquals(10, quotas(20, 1.0, false)[Lane.EXPLORE])
+        assertEquals(6, quotas(20, 0.75, false)[Lane.EXPLORE])
         assertEquals(1, quotas(20, 0.0, false)[Lane.EXPLORE])
         assertEquals(20, quotas(20, 0.5, true)[Lane.EXPLORE])
+        var last = 0
+        for (step in 0..100) {
+            val cards = quotas(20, step / 100.0, false)[Lane.EXPLORE] ?: 0
+            assertTrue("step $step gave $cards after $last", cards >= last)
+            last = cards
+        }
     }
 
     @Test

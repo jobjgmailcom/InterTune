@@ -15,6 +15,22 @@ import kotlin.random.Random
 class Candidate(val songId: String, val lane: Lane, val x: DoubleArray, val z: Double, val seedId: String?, val artistId: String?, val group: String, val sources: Int = 0)
 
 /**
+ * The new-to-you lane's share of the row for [dial] (Adventurousness, 0 to 1).
+ *
+ * Up to the middle it is the curve the slider always had: [EngineParams.exploreBase] plus
+ * [EngineParams.exploreSpan] times the dial, one card of twenty at 0 and two at the default 50.
+ * Past the middle it climbs to half the row at 100, ten cards of twenty, so the slider can be
+ * raised to ten explore cards instead of stopping at three.
+ */
+fun exploreShare(dial: Double, p: EngineParams = EngineParams.DEFAULT): Double {
+    val d = dial.coerceIn(0.0, 1.0)
+    if (d <= 0.5) return p.exploreBase + p.exploreSpan * d
+    val atHalf = p.exploreBase + p.exploreSpan * 0.5
+    val top = p.exploreBase + p.exploreSpan * 4.5
+    return atHalf + (top - atHalf) * ((d - 0.5) / 0.5)
+}
+
+/**
  * How many cards each lane gets, by largest remainder over the row.
  *
  * [allNew] gives the whole row to the new-to-you lane: the Discover chip and the Discover something
@@ -24,7 +40,7 @@ class Candidate(val songId: String, val lane: Lane, val x: DoubleArray, val z: D
  * rest of the row.
  */
 fun quotas(rowSize: Int, dial: Double, allNew: Boolean, p: EngineParams = EngineParams.DEFAULT, lean: Lean = Lean.AUTO, leadCards: Int = p.leanCards): Map<Lane, Int> {
-    val e = if (allNew) 1.0 else (p.exploreBase + p.exploreSpan * dial.coerceIn(0.0, 1.0))
+    val e = if (allNew) 1.0 else exploreShare(dial, p)
     val rest = 1 - e
     val shares = mapOf(
         Lane.EXPLORE to e,

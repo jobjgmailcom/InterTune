@@ -381,7 +381,7 @@ val TidyHomeRowsKey = booleanPreferencesKey("tidyHomeRows")
 val RankWithListeningKey = booleanPreferencesKey("rankWithListening")
 /** Captions under engine cards saying why each is there. */
 val ShowReasonsKey = booleanPreferencesKey("showReasons")
-/** Adventurousness 0 to 100: how much of the engine row is new artists. */
+/** Adventurousness 0 to 100: how much of the engine row is new artists, up to ten cards of twenty at 100. */
 val AdventurousnessKey = intPreferencesKey("adventurousness")
 
 /** The middle of the slider, two explore cards of twenty: see EngineParams.exploreSpan. */

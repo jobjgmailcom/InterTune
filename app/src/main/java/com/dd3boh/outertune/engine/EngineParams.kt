@@ -81,10 +81,11 @@ data class EngineParams(
     val rowSize: Int = 20,
     val columns: Int = 4,
     /**
-     * Explore share is [exploreBase] + [exploreSpan] times the dial in [0, 1]: one card of twenty at
-     * 0, two at the default of 50 and three at 100. It used to reach seven, and in one real library the
-     * explore cards were played about one time in fifty against one in four for again, so the top
-     * of the slider was a third of the row nobody played.
+     * Explore share follows [exploreShare]: [exploreBase] + [exploreSpan] times the dial up to the
+     * default 50, one card of twenty at 0 and two at 50, and from there up to half the row at 100,
+     * ten cards of twenty. The top used to reach seven and was lowered to three because in one
+     * real library the explore cards were played about one time in fifty against one in four for
+     * again; the middle keeps that curve, and the upper half of the slider now reaches ten.
      */
     val exploreBase: Double = 0.05,
     val exploreSpan: Double = 0.10,

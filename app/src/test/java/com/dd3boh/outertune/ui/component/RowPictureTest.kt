@@ -63,9 +63,9 @@ class RowPictureTest {
         assertEquals(2, row.cards.getValue(Lane.EXPLORE))
         assertEquals(4, row.cards.getValue(Lane.AGAIN))
         assertEquals(null, row.lead)
-        // One to three new songs along Adventurousness, none to eleven due again along Familiarity.
+        // One to ten new songs along Adventurousness, none to eleven due again along Familiarity.
         assertEquals(1, mix(adventurous = 0).cards.getValue(Lane.EXPLORE))
-        assertEquals(3, mix(adventurous = 100).cards.getValue(Lane.EXPLORE))
+        assertEquals(10, mix(adventurous = 100).cards.getValue(Lane.EXPLORE))
         assertEquals(0, mix(familiar = 0).cards.getValue(Lane.AGAIN))
         assertEquals(11, mix(familiar = 60).cards.getValue(Lane.AGAIN))
     }
